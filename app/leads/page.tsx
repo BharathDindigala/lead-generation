@@ -2,7 +2,7 @@
 
 import React from "react"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import DashboardLayout from "@/components/dashboard-layout"
 import { LeadSkeleton } from "@/components/loading-screen"
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { AlertCircle, Bot, CheckCircle, ChevronDown, ChevronUp, Flame, HelpCircle, Locate, LocateOff, LucideSnowflake, Pen, PhoneOff, Plus, Upload, User, Volume2, XCircle } from "lucide-react"
+import { AlertCircle, Bot, CheckCircle, ChevronDown, ChevronUp, Flame, HelpCircle, Locate, LocateOff, LucideSnowflake, Pen, PhoneOff, Plus, Upload, User, Volume2, XCircle, ArrowUpAZ } from "lucide-react"
 import { useAuthStore } from "@/stores/auth-store"
 import { useLeadList, useLeads } from "@/hooks/use-leads"
 import LeadForm, { Lead } from "@/components/lead-form"
@@ -26,6 +26,13 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
+
+import { DateRange } from "react-day-picker";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import DateRangePicker from "@/components/dateRangePicker"
+import { FaLongArrowAltDown } from "react-icons/fa";
+
+
 
 import { DataTable } from "@/components/data-table"
 import { useWebSocket } from "@/lib/websocket"
@@ -328,6 +335,13 @@ export default function LeadManagement() {
   // const queryClient = useQueryClient()
 
 
+  const [leadTypeFilter, setLeadTypeFilter] = useState<'all' | 'Hot' | 'Cold'>('all')
+  const [reachedFilter, setReachedFilter] = useState<'all' | 'reached' | 'not-reached'>('all');
+  const [callPriorityFilter, setCallPriorityFilter] = useState<'all' | 'low' | 'callnow'>('all');
+
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [searchQuery, setSearchQuery] = useState<string>('')
+  const [activeSearchQuery, setActiveSearchQuery] = useState('')
   const { send: sendWebSocketMessage } = useWebSocket('new_lead', (newLead: any) => {
     console.log('New lead received via WebSocket:', newLead)
     handleNewLeadReceived(newLead)
@@ -340,64 +354,64 @@ export default function LeadManagement() {
   })
 
 
-const handleLeadAudioUpdate = (audioUpdate: any) => {
-  console.log('Handling lead audio update:', audioUpdate);
+  const handleLeadAudioUpdate = (audioUpdate: any) => {
+    console.log('Handling lead audio update:', audioUpdate);
 
-  // Extract audio data - handle both direct data and nested payload
-  const updateData = audioUpdate.data || audioUpdate.payload || audioUpdate;
-  const { lead_id, audio_data, timestamp } = updateData;
+    // Extract audio data - handle both direct data and nested payload
+    const updateData = audioUpdate.data || audioUpdate.payload || audioUpdate;
+    const { lead_id, audio_data, timestamp } = updateData;
 
-  if (!lead_id || !audio_data) {
-    console.warn('Invalid audio update data:', audioUpdate);
-    return;
-  }
-
-  console.log('Processing audio update for lead:', lead_id);
-
-  // Update the leads list in cache
-  queryClient.setQueryData(['getAllLeads'], (oldData: any) => {
-    if (!oldData?.data) {
-      console.warn('No existing lead data to update with audio');
-      return oldData;
+    if (!lead_id || !audio_data) {
+      console.warn('Invalid audio update data:', audioUpdate);
+      return;
     }
 
-    const updatedData = {
-      ...oldData,
-      data: oldData.data.map((lead: any) => {
-        if (lead._id === lead_id || lead.id === lead_id) {
-          console.log('Updating lead with audio data:', lead_id);
-          return {
-            ...lead,
-            call_recording: {
-              ...lead.call_recording,
-              audio_r2_url: audio_data.audio_r2_url,
-              elevenlabs_conversation_id: audio_data.elevenlabs_conversation_id || lead.call_recording?.elevenlabs_conversation_id
-            },
-            audio_data: audio_data
-          };
-        }
-        return lead;
-      })
-    };
+    console.log('Processing audio update for lead:', lead_id);
 
-    console.log('Updated leads with audio data for lead:', lead_id);
-    return updatedData;
-  });
+    // Update the leads list in cache
+    queryClient.setQueryData(['getAllLeads'], (oldData: any) => {
+      if (!oldData?.data) {
+        console.warn('No existing lead data to update with audio');
+        return oldData;
+      }
 
-  // Update selected lead if it's the one being updated
-  if (selectedLead && (selectedLead._id === lead_id || selectedLead.id === lead_id)) {
-    console.log('Updating selected lead with audio data');
-    setSelectedLead(prevLead => ({
-      ...prevLead,
-      call_recording: {
-        ...prevLead.call_recording,
-        audio_r2_url: audio_data.audio_r2_url,
-        elevenlabs_conversation_id: audio_data.elevenlabs_conversation_id || prevLead.call_recording?.elevenlabs_conversation_id,
-      },
-      audio_data: audio_data
-    }));
-  }
-};
+      const updatedData = {
+        ...oldData,
+        data: oldData.data.map((lead: any) => {
+          if (lead._id === lead_id || lead.id === lead_id) {
+            console.log('Updating lead with audio data:', lead_id);
+            return {
+              ...lead,
+              call_recording: {
+                ...lead.call_recording,
+                audio_r2_url: audio_data.audio_r2_url,
+                elevenlabs_conversation_id: audio_data.elevenlabs_conversation_id || lead.call_recording?.elevenlabs_conversation_id
+              },
+              audio_data: audio_data
+            };
+          }
+          return lead;
+        })
+      };
+
+      console.log('Updated leads with audio data for lead:', lead_id);
+      return updatedData;
+    });
+
+    // Update selected lead if it's the one being updated
+    if (selectedLead && (selectedLead._id === lead_id || selectedLead.id === lead_id)) {
+      console.log('Updating selected lead with audio data');
+      setSelectedLead(prevLead => ({
+        ...prevLead,
+        call_recording: {
+          ...prevLead.call_recording,
+          audio_r2_url: audio_data.audio_r2_url,
+          elevenlabs_conversation_id: audio_data.elevenlabs_conversation_id || prevLead.call_recording?.elevenlabs_conversation_id,
+        },
+        audio_data: audio_data
+      }));
+    }
+  };
 
   const handleNewLeadReceived = (newLead: any) => {
     console.log('Handling new lead:', newLead);
@@ -537,7 +551,6 @@ const handleLeadAudioUpdate = (audioUpdate: any) => {
   const showExpandButton = parsedConversations.length > 3;
 
 
-  console.log('selectedLead', selectedLead)
 
   // Utility: CSV export function with UTF-8 BOM for Excel Unicode support
   const exportToCSV = (data, filename = 'leads_export.csv') => {
@@ -672,11 +685,273 @@ const handleLeadAudioUpdate = (audioUpdate: any) => {
     return { conversationId: null, createdAt: null };
   }
 
+
+  interface MultiSelectFilterProps {
+    leadTypeFilter: 'all' | 'Hot' | 'Cold';
+    reachedFilter: 'all' | 'reached' | 'not-reached';
+    callPriorityFilter: 'all' | 'low' | 'callnow';
+    setLeadTypeFilter: (value: 'all' | 'Hot' | 'Cold') => void;
+    setReachedFilter: (value: 'all' | 'reached' | 'not-reached') => void;
+    setCallPriorityFilter: (value: 'all' | 'low' | 'callnow') => void;
+  }
+
+  const MultiSelectFilter: React.FC<MultiSelectFilterProps> = ({
+    leadTypeFilter,
+    reachedFilter,
+    setLeadTypeFilter,
+    setReachedFilter,
+    callPriorityFilter,
+    setCallPriorityFilter
+  }) => {
+    const [open, setOpen] = useState(false);
+    const [selectedTypes, setSelectedTypes] = useState<('Hot' | 'Cold')[]>([]);
+    const [selectedStatuses, setSelectedStatuses] = useState<('reached' | 'not-reached')[]>([]);
+    const [selectedPriorities, setSelectedPriorities] = useState<('low' | 'callnow')[]>([]);
+    useEffect(() => {
+      if (leadTypeFilter === 'Hot') setSelectedTypes(['Hot']);
+      else if (leadTypeFilter === 'Cold') setSelectedTypes(['Cold']);
+      else setSelectedTypes([]);
+
+      if (reachedFilter === 'reached') setSelectedStatuses(['reached']);
+      else if (reachedFilter === 'not-reached') setSelectedStatuses(['not-reached']);
+      else setSelectedStatuses([]);
+
+       if (callPriorityFilter === 'low') setSelectedPriorities(['low']);
+    else if (callPriorityFilter === 'callnow') setSelectedPriorities(['callnow']);
+    else setSelectedPriorities([]);
+    }, [leadTypeFilter, reachedFilter, callPriorityFilter]);
+
+    const handleTypeChange = (type: 'Hot' | 'Cold') => {
+      if (leadTypeFilter === type) {
+        setLeadTypeFilter('all');
+      } else {
+        setLeadTypeFilter(type);
+      }
+    };
+
+    const handleStatusChange = (status: 'reached' | 'not-reached') => {
+      if (reachedFilter === status) {
+        setReachedFilter('all');
+      } else {
+        setReachedFilter(status);
+      }
+    };
+
+      const handlePriorityChange = (priority: 'low' | 'callnow') => {
+    if (callPriorityFilter === priority) {
+      setCallPriorityFilter('all');
+    } else {
+      setCallPriorityFilter(priority);
+    }
+  };
+
+
+    const displayValue = React.useMemo(() => {
+      const parts = [];
+      if (selectedTypes.length > 0) parts.push(...selectedTypes);
+      if (selectedStatuses.length > 0) parts.push(
+        ...selectedStatuses.map(s => s === 'reached' ? 'Reached' : 'Not Reached')
+      );
+       if (selectedPriorities.length > 0) parts.push(  
+      ...selectedPriorities.map(p => p === 'callnow' ? 'Call Now' : 'Low')
+    );
+      return parts.length > 0 ? parts.join(', ') : 'Filters';
+    }, [selectedTypes, selectedStatuses, selectedPriorities]);
+
+    return (
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button variant="outline" className="w-full justify-start gap-2">
+            <ArrowUpAZ className="flex-shrink-0" />
+            <span className="truncate">{displayValue}</span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="p-2">
+          <div className="space-y-4">
+            <div>
+              <h4 className="text-sm font-medium mb-2 px-2">Lead Type</h4>
+              <div className="space-y-1">
+                <div
+                  className={`flex items-center p-2 rounded-md cursor-pointer ${selectedTypes.includes('Hot') ? 'bg-accent' : 'hover:bg-muted'
+                    }`}
+                  onClick={() => handleTypeChange('Hot')}
+                >
+                  <Flame className="h-4 w-4 mr-2 text-red-500" />
+                  <span>Hot Leads</span>
+                </div>
+                <div
+                  className={`flex items-center p-2 rounded-md cursor-pointer ${selectedTypes.includes('Cold') ? 'bg-accent' : 'hover:bg-muted'
+                    }`}
+                  onClick={() => handleTypeChange('Cold')}
+                >
+                  <LucideSnowflake className="h-4 w-4 mr-2 text-blue-500" />
+                  <span>Cold Leads</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="text-sm font-medium mb-2 px-2">Reached Status</h4>
+              <div className="space-y-1">
+                <div
+                  className={`flex items-center p-2 rounded-md cursor-pointer ${selectedStatuses.includes('reached') ? 'bg-accent' : 'hover:bg-muted'
+                    }`}
+                  onClick={() => handleStatusChange('reached')}
+                >
+                  <Locate className="h-4 w-4 mr-2 text-green-500" />
+                  <span>Reached</span>
+                </div>
+                <div
+                  className={`flex items-center p-2 rounded-md cursor-pointer ${selectedStatuses.includes('not-reached') ? 'bg-accent' : 'hover:bg-muted'
+                    }`}
+                  onClick={() => handleStatusChange('not-reached')}
+                >
+                  <LocateOff className="h-4 w-4 mr-2 text-gray-500" />
+                  <span>Not Reached</span>
+                </div>
+              </div>
+            </div>
+             <div>
+            <h4 className="text-sm font-medium mb-2 px-2">Call Priority</h4>
+            <div className="space-y-1">
+              <div
+                className={`flex items-center p-2 rounded-md cursor-pointer ${selectedPriorities.includes('callnow') ? 'bg-accent' : 'hover:bg-muted'}`}
+                onClick={() => handlePriorityChange('callnow')}
+              >
+                <span className="text-yellow-500 mr-2">📞</span>
+                <span>Call Now</span>
+              </div>
+              <div
+                className={`flex items-center p-2 rounded-md cursor-pointer ${selectedPriorities.includes('low') ? 'bg-accent' : 'hover:bg-muted'}`}
+                onClick={() => handlePriorityChange('low')}
+              >
+                <FaLongArrowAltDown height={"10px"} width={"10px"} color="#1e40af" className="mr-2" />
+                <span>Low Priority</span>
+              </div>
+            </div>
+          </div>
+          </div>
+        </PopoverContent>
+      </Popover>
+    );
+  };
+
+
+  const filteredLeads = useMemo(() => {
+    if (!leads) return [];
+
+    return leads.filter(lead => {
+      const typeMatch =
+        leadTypeFilter === 'all' ||
+        lead.lead_type === leadTypeFilter;
+
+      const reachedMatch =
+        reachedFilter === 'all' ||
+        (reachedFilter === 'reached' && lead.reached) ||
+        (reachedFilter === 'not-reached' && !lead.reached);
+
+       const priorityMatch =
+      callPriorityFilter === 'all' ||
+      (callPriorityFilter === 'callnow' && lead.call_immediately === true) ||
+      (callPriorityFilter === 'low' && lead.call_immediately === false);
+
+      let dateMatch = true;
+      if (dateRange?.from && dateRange?.to) {
+        const leadDate = new Date(lead.created_at);
+        const fromDate = new Date(dateRange.from);
+        const toDate = new Date(dateRange.to);
+        toDate.setHours(23, 59, 59, 999);
+
+        dateMatch = leadDate >= fromDate && leadDate <= toDate;
+        console.log("dateMatch", dateMatch)
+      }
+      let searchMatch = true;
+      if (activeSearchQuery) {
+        const query = activeSearchQuery.toLowerCase();
+        const fullName = `${lead.first_name || ''} ${lead.last_name || ''}`.toLowerCase();
+        const contactNumber = (lead.contact_number || '').toString();
+
+        searchMatch = fullName.includes(query) || contactNumber.includes(query);
+      }
+
+      return typeMatch && reachedMatch && priorityMatch && dateMatch && searchMatch;
+    });
+  }, [leads, leadTypeFilter, reachedFilter, dateRange, activeSearchQuery, callPriorityFilter]);
+
+  interface SearchBarProps {
+    searchQuery: string;
+    setSearchQuery: (query: string) => void;
+    onSearch: (localQuery: string) => void;
+  }
+
+  const SearchBar: React.FC<SearchBarProps> = ({
+    searchQuery,
+    setSearchQuery,
+    onSearch
+  }) => {
+    const [localQuery, setLocalQuery] = useState(searchQuery);
+    useEffect(() => {
+      setLocalQuery(searchQuery);
+    }, [searchQuery]);
+
+    const handleKeyPress = (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        setSearchQuery(localQuery);
+        onSearch(localQuery);
+      }
+    };
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const value = e.target.value;
+      console.log("value is", value)
+      setLocalQuery(value);
+
+
+      if (value.trim() === '') {
+        setSearchQuery('');
+        onSearch('');
+      }
+    };
+
+
+    return (
+      <div className="flex gap-2">
+        <input
+          type="text"
+          placeholder="Search by name or phone number..."
+          value={localQuery}
+          onChange={handleInputChange}
+          onKeyDown={handleKeyPress}
+          className="pl-4 pr-10 py-2 border  rounded-lg w-[360px]"
+        />
+        <div
+          onClick={() => {
+            setSearchQuery(localQuery);
+            onSearch(localQuery);
+          }}
+          className=" bg-transparent cursor-pointer"
+
+        >
+          <Button>Search</Button>
+          {/* <Search className="h-6 w-6 text-gray-400" /> */}
+
+        </div>
+      </div>
+    );
+  };
+
+  const handleSearch = (query?: string) => {
+    const value = query !== undefined ? query : searchQuery;
+    const trimmed = value.trim();
+    setActiveSearchQuery(trimmed);
+  };
+
   return (
     <DashboardLayout>
       {isLeadLoading ? (
-        <LeadSkeleton />
-      ) : (
+          <LeadSkeleton />
+        ) : (
         <>
           <div className="space-y-6">
             <div className="flex justify-between items-center">
@@ -684,15 +959,38 @@ const handleLeadAudioUpdate = (audioUpdate: any) => {
                 <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Lead Management</h1>
                 <p className="text-gray-600 dark:text-gray-400">Manage and track all your leads</p>
               </div>
-              <div className="flex space-x-2">
-                {/* <Button variant="outline" onClick={() => document.getElementById("csv-upload")?.click()}> */}
-                <Button variant="outline" onClick={handleExportCSV}>
-                  <Upload className="mr-2 h-4 w-4" />
-                  Export CSV
+            </div>
+            <div className="flex items-center justify-between  gap-4">
+              <SearchBar
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+                onSearch={handleSearch}
+              />
+
+              {/* <Button variant="outline" onClick={() => document.getElementById("csv-upload")?.click()}> */}
+
+              <div className="flex gap-2">
+                <div className="w-36">
+                  <MultiSelectFilter
+                    leadTypeFilter={leadTypeFilter}
+                    reachedFilter={reachedFilter}
+                    setLeadTypeFilter={setLeadTypeFilter}
+                    setReachedFilter={setReachedFilter}
+                    callPriorityFilter={callPriorityFilter}
+                    setCallPriorityFilter={setCallPriorityFilter}
+
+                  />
+                </div>
+                <div className="w-36">
+                  <DateRangePicker dateRange={dateRange} setDateRange={setDateRange} />
+                </div>
+                <Button variant="outline" onClick={handleExportCSV} className="w-36 justify-start">
+                  <Upload className="mr-2 h-4 w-4 flex-shrink-0" />
+                  <span className="truncate">Export</span>
                 </Button>
-                <Button onClick={() => setShowAddDialog(true)}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Lead
+                <Button onClick={() => setShowAddDialog(true)} className="w-36 justify-start">
+                  <Plus className="mr-2 h-4 w-4 flex-shrink-0" />
+                  <span className="truncate">Add Lead</span>
                 </Button>
               </div>
             </div>
@@ -703,7 +1001,8 @@ const handleLeadAudioUpdate = (audioUpdate: any) => {
             <Tabs defaultValue="list" className="space-y-4">
               <TabsContent value="list" className="space-y-4">
                 <DataTable
-                  data={leads}
+                  // data={leads}
+                  data={filteredLeads}
                   columns={columns}
                   handleCellClickCb={handleViewLead}
                   // For on View
@@ -906,7 +1205,7 @@ const handleLeadAudioUpdate = (audioUpdate: any) => {
                     </CardContent>
                   </Card>
 
-                  <Card>
+                  {/* <Card>
                     <CardHeader className="pb-3">
                       <CardTitle className="text-md font-semibold">CALL RECORDING</CardTitle>
                     </CardHeader>
@@ -941,7 +1240,7 @@ const handleLeadAudioUpdate = (audioUpdate: any) => {
                         );
                       })()}
                     </CardContent>
-                  </Card>
+                  </Card> */}
 
                   {/* Conversation History Section */}
                   <Card>
